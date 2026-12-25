@@ -1,3 +1,5 @@
+https://spk-fdss-kip-unived-hkbqccclqh7zmduysczrsu.streamlit.app/
+
 # SPK KIP Kuliah Universitas Lembah Dempo (Metode FDSS)
 
 Aplikasi Web Sistem Pendukung Keputusan KIP Kuliah berbasis *Fuzzy Decision Support System* (FDSS) dengan inferensi kurva Trapezoidal/Triangular, defuzzifikasi Centroid, 15 kriteria kontekstual Pagar Alam, serta Database Relasional SQLite (WAL Mode).
