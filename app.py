@@ -12,6 +12,9 @@ import plotly.graph_objects as go
 import streamlit as st
 from fdss_engine import load_rules, evaluate_applicant
 
+# ==============================================================================
+# KONFIGURASI HALAMAN & CUSTOM CSS (TAMPILAN ELEGAN & RESPONSIF)
+# ==============================================================================
 st.set_page_config(
     page_title="SPK KIP Kuliah - Universitas Lembah Dempo",
     page_icon="🎓",
@@ -30,13 +33,51 @@ st.markdown("""
         color: #FFFFFF;
         margin-bottom: 1.5rem;
         border-left: 6px solid #F59E0B;
+        box-shadow: 0 10px 25px rgba(11, 25, 44, 0.15);
+    }
+    .sync-badge {
+        display: inline-block;
+        background: rgba(16, 185, 129, 0.18);
+        border: 1px solid rgba(16, 185, 129, 0.5);
+        color: #6EE7B7;
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin-bottom: 0.75rem;
+    }
+    .role-badge {
+        background: #1E293B;
+        color: #F8FAFC;
+        padding: 0.5rem 0.85rem;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-align: center;
+        margin-bottom: 0.75rem;
+        border-left: 4px solid #38BDF8;
     }
     .kpi-card {
         background: #FFFFFF;
-        padding: 1.1rem;
+        padding: 1.2rem 1rem;
         border-radius: 12px;
         border: 1px solid #E2E8F0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
         text-align: center;
+    }
+    .kpi-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 0.35rem;
+    }
+    .kpi-value {
+        font-size: 1.85rem;
+        font-weight: 800;
+        color: #0F172A;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -74,7 +115,6 @@ def init_database():
         sumber_air TEXT, mck TEXT, prestasi_siswa TEXT, jumlah_tanggungan TEXT,
         jarak_km REAL DEFAULT 10.0, status_verifikasi TEXT DEFAULT 'Menunggu Verifikasi',
         catatan_operator TEXT DEFAULT '', updated_at TEXT)""")
-    # Migrasi aman jika kolom jarak_km belum ada di database lama
     c.execute("PRAGMA table_info(calon_pendaftar)")
     if "jarak_km" not in [col[1] for col in c.fetchall()]:
         c.execute("ALTER TABLE calon_pendaftar ADD COLUMN jarak_km REAL DEFAULT 10.0")
@@ -111,24 +151,24 @@ if "logged_in" not in st.session_state:
     st.session_state.nama_lengkap = "Pengunjung Publik"
     st.session_state.no_pendaftaran = None
 
-st.markdown("""
-<div class="hero-header">
-    <h1>🎓 Sistem Pendukung Keputusan Seleksi KIP Kuliah</h1>
-    <p><b>Universitas Lembah Dempo</b> • Metode <i>Fuzzy Decision Support System (FDSS)</i> (15 Kriteria & Centroid Defuzzification)</p>
-</div>
-""", unsafe_allow_html=True)
-
+# ==============================================================================
+# SIDEBAR NAVIGASI & KONTROL REAL-TIME
+# ==============================================================================
 with st.sidebar:
     if st.session_state.logged_in:
-        st.success(f"Login: **{st.session_state.nama_lengkap}** ({st.session_state.user_role.upper()})")
+        st.markdown(f'<div class="role-badge">👤 AKSES: {st.session_state.user_role.upper()}</div>', unsafe_allow_html=True)
+        st.success(f"Halo, **{st.session_state.nama_lengkap}**")
         if st.button("🚪 Keluar (Logout)", use_container_width=True):
             st.session_state.logged_in = False
             st.session_state.user_role = "publik"
             st.rerun()
     else:
-        st.info("Mode: **Publikasi Umum**")
+        st.markdown('<div class="role-badge">🌐 AKSES: PUBLIKASI UMUM</div>', unsafe_allow_html=True)
+        st.caption("Silakan login untuk mengakses portal Calon Pendaftar, Operator, atau Admin.")
 
-    nav_options = ["🌐 Portal Publik & Transparansi Hasil"]
+    st.divider()
+    st.markdown("**Navigasi Antarmuka:**")
+    nav_options = ["🌐 Publikasi Umum & Analitik Data"]
     if not st.session_state.logged_in:
         nav_options.append("🔐 Login / Registrasi Akun")
     elif st.session_state.user_role == "pendaftar":
@@ -138,39 +178,101 @@ with st.sidebar:
     elif st.session_state.user_role == "admin":
         nav_options.extend(["🛡️ Portal Administrator Utama", "📋 Portal Operator Kemahasiswaan"])
 
-    selected_portal = st.radio("Pilih Portal:", nav_options)
+    selected_portal = st.radio("Pilih Menu:", nav_options, label_visibility="collapsed")
+
+    st.divider()
+    st.markdown("**⚡ Kontrol Sinkronisasi Real-Time**")
+    auto_refresh = st.toggle("Aktifkan Auto-Refresh (Setiap 10 Detik)", value=False)
+    if st.button("🔄 Sinkronkan Data Sekarang", use_container_width=True):
+        st.rerun()
+
+    st.caption("🟢 *Engine: FDSS v4.0 (15 Kriteria & Centroid) | SQLite WAL Active*")
+
+# ==============================================================================
+# HEADER HERO BANNER
+# ==============================================================================
+waktu_sinkron = datetime.now().strftime("%d %b %Y %H:%M:%S WIB")
+st.markdown(f"""
+<div class="hero-header">
+    <div class="sync-badge">🟢 REAL-TIME DATABASE SYNC • Terakhir Sinkron: {waktu_sinkron}</div>
+    <h1 style="margin:0; font-size:2rem; font-weight:800;">🎓 Sistem Pendukung Keputusan Seleksi KIP Kuliah</h1>
+    <p style="margin:0.4rem 0 0 0; opacity:0.9; font-size:1rem;">
+        <b>Universitas Lembah Dempo</b> • Metode <i>Fuzzy Decision Support System (FDSS)</i> (15 Kriteria & Centroid Defuzzification)
+    </p>
+</div>
+""", unsafe_allow_html=True)
 
 # ==============================================================================
 # 1. PORTAL PUBLIK & TRANSPARANSI HASIL
 # ==============================================================================
-if selected_portal == "🌐 Portal Publik & Transparansi Hasil":
+if selected_portal == "🌐 Publikasi Umum & Analitik Data":
+    st.markdown("### 📢 Portal Informasi & Transparansi Seleksi KIP Kuliah")
     conn = get_db_connection()
-    df_pub = pd.read_sql_query("SELECT p.*, e.indeks_fuzzy, e.kategori_keputusan FROM calon_pendaftar p LEFT JOIN hasil_evaluasi_fdss e ON p.no_pendaftaran = e.no_pendaftaran", conn)
+    df_pub = pd.read_sql_query("""
+        SELECT p.*, e.skor_pakar, e.indeks_fuzzy, e.kategori_keputusan, e.flag_gugur
+        FROM calon_pendaftar p LEFT JOIN hasil_evaluasi_fdss e ON p.no_pendaftaran = e.no_pendaftaran
+    """, conn)
     df_sk = pd.read_sql_query("SELECT * FROM penetapan_final ORDER BY indeks_fuzzy DESC", conn)
     conn.close()
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Total Pendaftar", len(df_pub))
-    c2.metric("Berkas Terverifikasi", len(df_pub[df_pub["status_verifikasi"] == "Terverifikasi"]) if not df_pub.empty else 0)
-    c3.metric("Penerima Ditetapkan SK", len(df_sk))
+    total_pendaftar = len(df_pub)
+    total_verif = len(df_pub[df_pub["status_verifikasi"] == "Terverifikasi"]) if not df_pub.empty else 0
+    total_sk = len(df_sk)
+    total_prodi = df_pub["prodi"].nunique() if not df_pub.empty else 0
 
-    t1, t2, t3 = st.tabs(["📊 Statistik & Grafik FDSS", "🔎 Cek Kelulusan (Privasi NIK)", "🏆 Pengumuman SK Final"])
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+        st.markdown(f'<div class="kpi-card"><div class="kpi-label">TOTAL PENDAFTAR MASUK</div><div class="kpi-value">{total_pendaftar}</div></div>', unsafe_allow_html=True)
+    with k2:
+        st.markdown(f'<div class="kpi-card"><div class="kpi-label">BERKAS TERVERIFIKASI</div><div class="kpi-value">{total_verif}</div></div>', unsafe_allow_html=True)
+    with k3:
+        st.markdown(f'<div class="kpi-card"><div class="kpi-label">PENERIMA DITETAPKAN SK</div><div class="kpi-value">{total_sk}</div></div>', unsafe_allow_html=True)
+    with k4:
+        st.markdown(f'<div class="kpi-card"><div class="kpi-label">PROGRAM STUDI TERLIBAT</div><div class="kpi-value">{total_prodi}</div></div>', unsafe_allow_html=True)
+
+    st.write("")
+    t1, t2, t3 = st.tabs([
+        "🏆 Pengumuman Hasil Penetapan Final (SK)",
+        "📊 Visualisasi & Penjelasan Detail Analisis Data",
+        "🔎 Cek Status Kelulusan (Privasi NIK)"
+    ])
+
     with t1:
-        if not df_pub.empty:
-            fig = px.histogram(df_pub, x="kategori_keputusan", color="kategori_keputusan", title="Distribusi Keputusan Seleksi FDSS", text_auto=True)
-            st.plotly_chart(fig, use_container_width=True)
+        st.markdown("#### Daftar Resmi Penerima Bantuan Pendidikan KIP Kuliah Universitas Lembah Dempo")
+        if df_sk.empty:
+            st.info("Belum ada Surat Keputusan (SK) Final yang diterbitkan oleh Administrator.")
+        else:
+            st.dataframe(df_sk, use_container_width=True, hide_index=True)
+
     with t2:
+        if df_pub.empty:
+            st.info("Belum ada data pendaftar untuk divisualisasikan.")
+        else:
+            g1, g2 = st.columns(2)
+            with g1:
+                fig_kat = px.histogram(
+                    df_pub, x="kategori_keputusan", color="kategori_keputusan",
+                    title="Distribusi Kategori Kelayakan FDSS (Centroid)", text_auto=True
+                )
+                st.plotly_chart(fig_kat, use_container_width=True)
+            with g2:
+                fig_prodi = px.pie(
+                    df_pub, names="prodi", title="Sebaran Pendaftar per Program Studi", hole=0.4
+                )
+                st.plotly_chart(fig_prodi, use_container_width=True)
+
+    with t3:
+        st.markdown("#### Pencarian Status Individu (Dilengkapi Sensor Privasi NIK)")
         cari = st.text_input("Masukkan Nomor Pendaftaran (Contoh: KIP2026-0001):")
         if st.button("🔍 Cari Status"):
             hasil = df_pub[df_pub["no_pendaftaran"] == cari.strip()]
             if hasil.empty:
-                st.error("Nomor Pendaftaran tidak ditemukan.")
+                st.error("Nomor Pendaftaran tidak ditemukan di sistem.")
             else:
                 r = hasil.iloc[0]
-                st.success(f"Nama: **{r['nama_siswa']}** | NIK: `{mask_nik(r['nik'])}` (Dilindungi)")
-                st.write(f"Program Studi: **{r['prodi']}** | Kategori FDSS: **{r['kategori_keputusan']}** (Indeks: `{r['indeks_fuzzy']}`)")
-    with t3:
-        st.dataframe(df_sk, use_container_width=True, hide_index=True)
+                st.success(f"Nama: **{r['nama_siswa']}** | NIK: `{mask_nik(r['nik'])}` (Privasi Dilindungi)")
+                st.write(f"Program Studi: **{r['prodi']}** | Jarak Kota: **{r['jarak_km']} km** | Status Verifikasi: **{r['status_verifikasi']}**")
+                st.info(f"Hasil Evaluasi FDSS: **{r['kategori_keputusan']}** (Indeks Fuzzy: `{r['indeks_fuzzy']}` | Skor Pakar: `{r['skor_pakar']}`)")
 
 # ==============================================================================
 # LOGIN / REGISTRASI
@@ -182,7 +284,7 @@ elif selected_portal == "🔐 Login / Registrasi Akun":
         with st.form("login_f"):
             u = st.text_input("Username / No. Pendaftaran")
             p = st.text_input("Password", type="password")
-            if st.form_submit_button("Masuk"):
+            if st.form_submit_button("Masuk", use_container_width=True):
                 conn = get_db_connection()
                 cur = conn.cursor()
                 cur.execute("SELECT username, nama_lengkap, role, no_pendaftaran FROM users WHERE username=? AND password_hash=?", (u.strip(), hash_pwd(p)))
@@ -195,12 +297,12 @@ elif selected_portal == "🔐 Login / Registrasi Akun":
                 else:
                     st.error("Username atau Password salah.")
     with col2:
-        st.subheader("📝 Daftar Akun Baru")
+        st.subheader("📝 Daftar Akun Calon Pendaftar Baru")
         with st.form("reg_f"):
             rn = st.text_input("Nama Lengkap")
             rnik = st.text_input("NIK (16 Digit)")
             rp = st.text_input("Password", type="password")
-            if st.form_submit_button("Buat Akun"):
+            if st.form_submit_button("Buat Akun", use_container_width=True):
                 if rn and rp:
                     conn = get_db_connection()
                     cur = conn.cursor()
@@ -218,7 +320,7 @@ elif selected_portal == "🔐 Login / Registrasi Akun":
 # ==============================================================================
 elif selected_portal == "🎓 Portal Calon Pendaftar":
     no_p = st.session_state.no_pendaftaran
-    st.subheader(f"🎓 Formulir & Evaluasi Real-Time ({no_p})")
+    st.subheader(f"🎓 Formulir Pendaftaran & Evaluasi Real-Time ({no_p})")
     with st.form("form_mhs"):
         c1, c2, c3 = st.columns(3)
         with c1:
@@ -237,7 +339,7 @@ elif selected_portal == "🎓 Portal Calon Pendaftar":
             ph_ibu = st.selectbox("Penghasilan Ibu", ["Tidak Berpenghasilan", "< Rp 1.000.000 / bulan", "Rp 1.000.000 – Rp 2.500.000 / bulan", "> Rp 4.000.000 / bulan"])
             tanggungan_s = st.selectbox("Jumlah Tanggungan", [">6", "5", "4", "3", "2", "1"])
             prestasi_s = st.selectbox("Prestasi Siswa", ["Tingkat Nasional", "Tingkat Provinsi", "Tingkat Kabupaten/Kota", "Tingkat Sekolah", "Tidak Ada Prestasi"])
-            jarak_s = st.number_input("Jarak Pusat Kota Pagar Alam (KM)", min_value=1.0, max_value=100.0, value=15.0, step=0.5)
+            jarak_s = st.number_input("Jarak Rumah ke Pusat Kota Pagar Alam (KM)", min_value=1.0, max_value=100.0, value=15.0, step=0.5)
         with c3:
             rumah_s = st.selectbox("Kepemilikan Rumah", ["Bebas Sewa / Menumpang", "Kontrak / Sewa", "Milik Sendiri"])
             listrik_s = st.selectbox("Sumber Listrik", ["Tidak Ada Listrik", "Menumpang (Sambungan dari pihak lain)", "PLN"])
@@ -263,13 +365,13 @@ elif selected_portal == "🎓 Portal Calon Pendaftar":
                          (no_p, res["Skor_Pakar"], res["Indeks_Fuzzy"], res["Kategori_Keputusan"], 1 if res["Flag_Gugur"] else 0, res["Keterangan"], json.dumps(res["Detail_Poin"]), now_s))
             conn.commit()
             conn.close()
-            st.success(f"Tersimpan! Skor Pakar: **{res['Skor_Pakar']}** | Indeks Fuzzy: **{res['Indeks_Fuzzy']}** ({res['Kategori_Keputusan']})")
+            st.success(f"Data tersimpan! Skor Pakar: **{res['Skor_Pakar']}** | Indeks Fuzzy: **{res['Indeks_Fuzzy']}** ({res['Kategori_Keputusan']})")
 
 # ==============================================================================
-# 3. PORTAL OPERATOR KEMAHASISWAAN (DENGAN SIMULASI WHAT-IF ANALYSIS)
+# 3. PORTAL OPERATOR KEMAHASISWAAN (SIMULASI WHAT-IF ANALYSIS & VERIFIKASI)
 # ==============================================================================
 elif selected_portal == "📋 Portal Operator Kemahasiswaan":
-    st.subheader("📋 Portal Operator & Simulasi What-If Analysis")
+    st.subheader("📋 Portal Operator Kemahasiswaan & Simulasi What-If Analysis")
     conn = get_db_connection()
     df_op = pd.read_sql_query("""
         SELECT p.no_pendaftaran, p.nama_siswa, p.prodi, p.desil_dtsen, p.jarak_km, p.status_verifikasi,
@@ -282,7 +384,7 @@ elif selected_portal == "📋 Portal Operator Kemahasiswaan":
     st.markdown("### 🎛️ Simulasi Interaktif What-If Analysis (Ambang Batas Kelayakan)")
     sim_cutoff = st.slider("Geser Ambang Batas Minimal Indeks Fuzzy untuk Lolos Kuota:", 0.30, 0.95, float(cfg["fuzzy_membership"]["layak_min"]), 0.01)
     df_lolos_sim = df_op[(df_op["flag_gugur"] == 0) & (df_op["indeks_fuzzy"] >= sim_cutoff)]
-    st.info(f"📊 **Hasil Simulasi Real-Time:** Dengan ambang batas `Indeks Fuzzy >= {sim_cutoff:.2f}`, terdapat **{len(df_lolos_sim)} kandidat** yang memenuhi syarat lolos kuota.")
+    st.info(f"📊 **Hasil Simulasi Real-Time:** Dengan ambang batas `Indeks Fuzzy >= {sim_cutoff:.2f}`, terdapat **{len(df_lolos_sim)} kandidat** yang lolos ambang kuota.")
 
     st.divider()
     st.dataframe(df_op, use_container_width=True, hide_index=True)
@@ -293,7 +395,7 @@ elif selected_portal == "📋 Portal Operator Kemahasiswaan":
             sel_id = st.selectbox("Pilih No. Pendaftaran untuk Verifikasi:", df_op["no_pendaftaran"].tolist())
         with c2:
             st_ver = st.selectbox("Status Verifikasi Lapangan:", ["Terverifikasi", "Berkas Tidak Valid", "Menunggu Verifikasi"])
-        if st.button("✅ Simpan Verifikasi & Nominasikan"):
+        if st.button("✅ Simpan Verifikasi & Nominasikan", use_container_width=True):
             row_s = df_op[df_op["no_pendaftaran"] == sel_id].iloc[0]
             now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             conn = get_db_connection()
@@ -305,7 +407,7 @@ elif selected_portal == "📋 Portal Operator Kemahasiswaan":
                 conn.execute("DELETE FROM calon_penerima WHERE no_pendaftaran=?", (sel_id,))
             conn.commit()
             conn.close()
-            st.success("Status verifikasi & nominasi diperbarui!")
+            st.success("Status verifikasi & nominasi berhasil diperbarui!")
             st.rerun()
 
 # ==============================================================================
@@ -329,14 +431,12 @@ elif selected_portal == "🛡️ Portal Administrator Utama":
             d4 = st.number_input("Bobot Desil 4", value=int(cfg["bobot_khusus"]["desil"]["4"]))
 
         if st.button("🔄 Auto-Backup Config & Batch Re-Evaluation", use_container_width=True):
-            # 1. Mekanisme Auto-Backup ke folder 05_SISTEM_UPDATE_AMAN
             backup_dir = os.path.join("..", "05_SISTEM_UPDATE_AMAN", "backup_otomatis")
             os.makedirs(backup_dir, exist_ok=True)
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             if os.path.exists("rules_config.json"):
                 shutil.copy2("rules_config.json", os.path.join(backup_dir, f"rules_config_backup_{ts}.json"))
 
-            # 2. Simpan Config Baru
             cfg["bobot_khusus"]["aktif_dtsen"] = b_dtsen
             cfg["bobot_khusus"]["no_kip"] = b_kip
             cfg["bobot_khusus"]["no_kks"] = b_kks
@@ -346,7 +446,6 @@ elif selected_portal == "🛡️ Portal Administrator Utama":
             with open("rules_config.json", "w", encoding="utf-8") as f:
                 json.dump(cfg, f, indent=4)
 
-            # 3. Batch Re-Evaluation ke tabel hasil_evaluasi_fdss
             conn = get_db_connection()
             df_re = pd.read_sql_query("SELECT * FROM calon_pendaftar", conn)
             for _, r in df_re.iterrows():
@@ -370,7 +469,7 @@ elif selected_portal == "🛡️ Portal Administrator Utama":
         conn.close()
         no_sk = st.text_input("Nomor SK Rektor:", value="SK/042/UNIVED-KIP/2026")
         kuota = st.number_input("Kuota Penerima:", min_value=1, max_value=500, value=min(10, max(1, len(df_siap))))
-        if st.button("🏅 Terbitkan SK Final"):
+        if st.button("🏅 Terbitkan SK Final", use_container_width=True):
             terpilih = df_siap.head(int(kuota))
             now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             conn = get_db_connection()
@@ -380,4 +479,8 @@ elif selected_portal == "🛡️ Portal Administrator Utama":
                              (no_sk, r["no_pendaftaran"], r["nama_siswa"], r["asal_sekolah"], r["prodi"], float(r["indeks_fuzzy"]), st.session_state.username, now_s))
             conn.commit()
             conn.close()
-            st.success("SK Final berhasil diterbitkan ke Portal Publik!")
+            st.success(f"SK Final berhasil diterbitkan untuk {len(terpilih)} mahasiswa ke Portal Publik!")
+
+if auto_refresh:
+    time.sleep(10)
+    st.rerun()
